@@ -1,5 +1,6 @@
 package dev.emi.emi.bom;
 
+import java.util.List;
 import java.util.Map;
 
 import com.google.common.collect.Maps;
@@ -16,8 +17,8 @@ public class MaterialTree {
 	public long batches = 1;
 
 	public MaterialTree(EmiRecipe recipe) {
-		EmiStack output = recipe.getOutputs().get(0);
-		goal = new MaterialNode(output);
+		List<EmiStack> outputs = recipe.getOutputs();
+		goal = new MaterialNode(outputs.getFirst());
 		goal.defineRecipe(recipe);
 		recalculate();
 	}

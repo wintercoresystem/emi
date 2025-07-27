@@ -31,6 +31,8 @@ public class BoM {
 	public static Map<EmiIngredient, EmiRecipe> addedRecipes = Maps.newHashMap();
 	public static Set<EmiRecipe> disabledRecipes = Sets.newHashSet();
 	public static boolean craftingMode = false;
+	public static MaterialForestHandler materialForestHandler = new MaterialForestHandler();
+	public static boolean isForest = false;
 
 	public static void setDefaults(RecipeDefaults defaults) {
 		BoM.defaults = defaults;
@@ -166,8 +168,14 @@ public class BoM {
 	}
 
 	public static void setGoal(EmiRecipe recipe) {
-		tree = new MaterialTree(recipe);
-		craftingMode = false;
+		if (!isForest) {
+			tree = new MaterialTree(recipe);
+			craftingMode = false;
+			isForest = true;
+		} else {
+			materialForestHandler.addTreeToForest(recipe);
+		}
+
 	}
 
 	public static void addResolution(EmiIngredient ingredient, EmiRecipe recipe) {

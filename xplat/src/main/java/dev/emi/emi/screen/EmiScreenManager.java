@@ -1249,6 +1249,14 @@ public class EmiScreenManager {
 				EmiApi.viewRecipeTree();
 				return true;
 			}
+//			else if (function.apply(EmiConfig.toggleItemTree)) {
+//				if (!BoM.isForest) {
+//					BoM.materialForestHandler.transformTreeToForest();
+//				} else {
+//					BoM.materialForestHandler.addTreeToForest(context);
+//				}
+//				System.out.println("Done!");
+//			}
 			Supplier<EmiRecipe> supplier = () -> {
 				return EmiUtil.getPreferredRecipe(ingredient, lastPlayerInventory, true);
 			};
