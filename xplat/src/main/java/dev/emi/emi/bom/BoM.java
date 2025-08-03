@@ -32,7 +32,7 @@ public class BoM {
 	public static Set<EmiRecipe> disabledRecipes = Sets.newHashSet();
 	public static boolean craftingMode = false;
 	public static MaterialForestHandler materialForestHandler = new MaterialForestHandler();
-	public static boolean isForest = false;
+	public static boolean isForest = true;
 
 	public static void setDefaults(RecipeDefaults defaults) {
 		BoM.defaults = defaults;
@@ -167,15 +167,15 @@ public class BoM {
 		return recipe;
 	}
 
-	public static void setGoal(EmiRecipe recipe) {
-		if (!isForest) {
-			tree = new MaterialTree(recipe);
-			craftingMode = false;
-			isForest = true;
-		} else {
+	public static void setGoal(EmiRecipe recipe) { // Make is forest as togglable stuff
+		MaterialTree newTree = new MaterialTree(recipe);
+		if (isForest) {
 			materialForestHandler.addTreeToForest(recipe);
+		} else {
+			tree = newTree;
 		}
 
+		craftingMode = false;
 	}
 
 	public static void addResolution(EmiIngredient ingredient, EmiRecipe recipe) {

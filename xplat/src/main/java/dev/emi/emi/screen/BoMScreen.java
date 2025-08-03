@@ -1,13 +1,12 @@
 package dev.emi.emi.screen;
 
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.joml.Matrix4f;
+import dev.emi.emi.bom.*;
 import org.joml.Matrix4fStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -26,14 +25,6 @@ import dev.emi.emi.api.render.EmiTooltipComponents;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
-import dev.emi.emi.bom.BoM;
-import dev.emi.emi.bom.ChanceMaterialCost;
-import dev.emi.emi.bom.ChanceState;
-import dev.emi.emi.bom.FlatMaterialCost;
-import dev.emi.emi.bom.FoldState;
-import dev.emi.emi.bom.MaterialNode;
-import dev.emi.emi.bom.ProgressState;
-import dev.emi.emi.bom.TreeCost;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.data.EmiRecipeCategoryProperties;
 import dev.emi.emi.input.EmiBind;
@@ -79,6 +70,7 @@ public class BoMScreen extends Screen {
 	private int nodeHeight = 0;
 	private int lastMouseX, lastMouseY;
 	private double scrollAcc = 0;
+	private List<Bounds> treeBatches = Lists.newArrayList();
 
 	public BoMScreen(HandledScreen<?> old) {
 		super(EmiPort.translatable("screen.emi.recipe_tree"));
@@ -103,7 +95,19 @@ public class BoMScreen extends Screen {
 			for (Node node : volume.nodes) {
 				node.x -= horizontalOffset;
 			}
-			if (!volume.nodes.isEmpty()) {
+
+			// Generate batches for every input
+			if (BoM.isForest) {
+				volume.nodes.removeIf(node -> node.node == BoM.tree.goal);
+				treeBatches.clear(); // Ensure clean state
+				int inputCount = BoM.materialForestHandler.compoundRecipe.getInputs().size();
+				int totalWidth = inputCount * 48 + (inputCount - 1) * 8; // 48 wide, 8 spacing
+				int startX = -totalWidth / 2;
+				for (int i = 0; i < inputCount; i++) {
+					int x = startX + i * (48 + 8);
+					treeBatches.add(new Bounds(x, -50, 48, 26)); // Centered horizontally
+				}
+			} else if (!volume.nodes.isEmpty()) {
 				Node node = volume.nodes.get(0);
 				int width = textRenderer.getWidth("x" + BoM.tree.batches);
 				batches = new Bounds(node.x + node.width / 2 + 6, node.y - 10, width + 12, 22);
@@ -236,8 +240,25 @@ public class BoMScreen extends Screen {
 			if (batches.contains(mx, my)) {
 				color = 0xff8099ff;
 			}
-			context.drawTextWithShadow(EmiPort.literal("x" + BoM.tree.batches),
-					batches.x() + 6, batches.y() + batches.height() / 2 - 4, color);
+			// Draws batches
+			if (BoM.isForest) {
+				int inputSize = BoM.materialForestHandler.forestBatches.size();
+				for (int i = 0; i < inputSize; i++) {
+					Bounds batch = treeBatches.get(i);
+					boolean hovered = mx >= batch.x() && mx < batch.x() + batch.width() &&
+							my >= batch.y() && my < batch.y() + batch.height();
+
+					// Draw batch label: "xN"
+					String amountText = "x" + BoM.materialForestHandler.forestBatches.get(i);
+					int textX = batch.x() + batch.width() / 2 - textRenderer.getWidth(amountText) / 2;
+					int textY = batch.y() + batch.height() / 2 - 4;
+					context.drawTextWithShadow(EmiPort.literal(amountText), textX, textY,
+							hovered ? 0xFFFFFFFF : 0xFFAAAAAA);
+				}
+			} else {
+				context.drawTextWithShadow(EmiPort.literal("x" + BoM.tree.batches),
+						batches.x() + 6, batches.y() + batches.height() / 2 - 4, color);
+			}
 
 			if (mode.contains(mx, my)) {
 				context.setColor(0.5f, 0.6f, 1f, 1f);
@@ -505,25 +526,48 @@ public class BoMScreen extends Screen {
 		float scale = getScale();
 		int mx = (int) ((mouseX - width / 2) / scale - offX);
 		int my = (int) ((mouseY - height / 2) / scale - offY);
-		if (BoM.tree != null && batches.contains(mx, my)) {
-			long adjustment = (long) amount;
-			if (EmiInput.isShiftDown()) {
-				adjustment *= 16;
-			} else if (EmiInput.isControlDown()) {
-				if (amount > 0) {
-					adjustment = BoM.tree.batches;
-				} else {
-					adjustment = -BoM.tree.batches / 2;
+
+		// Handle per-input batch scrolling in forest mode
+		if (BoM.isForest) {
+			for (int i = 0; i < treeBatches.size(); i++) {
+				Bounds batch = treeBatches.get(i);
+				if (batch.contains(mx, my)) {
+					long adjustment = (long) amount;
+					System.out.println(adjustment);
+					if (EmiInput.isShiftDown()) adjustment *= 10;
+					if (EmiInput.isControlDown()) adjustment *= 64;
+
+					long newAmount = Math.max(1, BoM.materialForestHandler.forestBatches.get(i) + adjustment);
+					BoM.materialForestHandler.forestBatches.set(i, newAmount);
+					BoM.materialForestHandler.updateTreeAmount();
+
+					MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+
+					recalculateTree();
+					return true;
 				}
 			}
-			if (BoM.tree.batches == 1 && adjustment > 1) {
-				BoM.tree.batches = adjustment;
-			} else {
-				BoM.tree.batches += adjustment;
+		} else {
+			if (BoM.tree != null && batches.contains(mx, my)) {
+				long adjustment = (long) amount;
+				if (EmiInput.isShiftDown()) {
+					adjustment *= 16;
+				} else if (EmiInput.isControlDown()) {
+					if (amount > 0) {
+						adjustment = BoM.tree.batches;
+					} else {
+						adjustment = -BoM.tree.batches / 2;
+					}
+				}
+				if (BoM.tree.batches == 1 && adjustment > 1) {
+					BoM.tree.batches = adjustment;
+				} else {
+					BoM.tree.batches += adjustment;
+				}
+				BoM.tree.batches = Math.max(1, BoM.tree.batches);
+				recalculateTree();
+				return true;
 			}
-			BoM.tree.batches = Math.max(1, BoM.tree.batches);
-			recalculateTree();
-			return true;
 		}
 		zoom += (int) amount;
 		return true;

@@ -1,14 +1,9 @@
 package dev.emi.emi.bom;
 
-import dev.emi.emi.EmiPort;
 import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.recipe.EmiRecipe;
-import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
-import dev.emi.emi.api.stack.EmiStack;
-import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.util.Identifier;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,30 +11,43 @@ import java.util.List;
 
 public class MaterialForestHandler {
     public EmiRecipe compoundRecipe;
+    public List<Long> forestBatches = new ArrayList<>(); // For storing amount of batches
 
     public MaterialForestHandler() {
     }
 
     public void addTreeToForest(EmiRecipe recipe) {
         if (compoundRecipe == null) {
-            createCompoundRecipe(BoM.tree.goal.recipe);
-            updateCompoundRecipe(recipe);
+            createCompoundRecipe(recipe);
         } else {
             updateCompoundRecipe(recipe);
         }
+        // TODO:
+        // Make deletion of nodes
+        // Not adding new nodes if exist
+        // Add toggle between forest / tree logic
+        // Optional : add shortcut
 
         BoM.tree = new MaterialTree(compoundRecipe);
+        updateTreeAmount();
     }
 
     public void createCompoundRecipe(EmiRecipe recipe) {
-
         compoundRecipe = new EmiCraftingRecipe(getOutputAsInput(recipe),
-                recipe.getOutputs().getFirst(), // make it custom (air?)
+                recipe.getOutputs().getFirst(),
                 Identifier.of("your_mod_id:custom_recipe_group"));
+        forestBatches.add(1L);
     }
 
     public void updateCompoundRecipe(EmiRecipe recipe) {
         compoundRecipe.getInputs().addAll(getOutputAsInput(recipe));
+        forestBatches.add(1L);
+    }
+
+    public void updateTreeAmount() {
+        for (int i = 0; i < compoundRecipe.getInputs().size(); i++) {
+            BoM.tree.goal.children.get(i).amount = forestBatches.get(i);
+        }
     }
 
     private List<EmiIngredient> getOutputAsInput(EmiRecipe recipe) {
