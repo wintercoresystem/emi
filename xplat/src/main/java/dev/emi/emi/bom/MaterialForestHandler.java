@@ -11,7 +11,7 @@ import java.util.List;
 
 public class MaterialForestHandler {
     public EmiRecipe compoundRecipe;
-    public List<Long> forestBatches = new ArrayList<>(); // For storing amount of batches
+    public List<Long> forestBatches = new ArrayList<>();
 
     public MaterialForestHandler() {
     }
@@ -22,11 +22,6 @@ public class MaterialForestHandler {
         } else {
             updateCompoundRecipe(recipe);
         }
-        // TODO:
-        // Make deletion of nodes
-        // Not adding new nodes if exist
-        // Add toggle between forest / tree logic
-        // Optional : add shortcut
 
         BoM.tree = new MaterialTree(compoundRecipe);
         updateTreeAmount();
@@ -40,14 +35,37 @@ public class MaterialForestHandler {
     }
 
     public void updateCompoundRecipe(EmiRecipe recipe) {
-        compoundRecipe.getInputs().addAll(getOutputAsInput(recipe));
-        forestBatches.add(1L);
+        EmiIngredient newOutput = recipe.getOutputs().getFirst();
+        boolean exists = false;
+        for (EmiIngredient input : compoundRecipe.getInputs()) {
+            if (input.equals(newOutput)) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            compoundRecipe.getInputs().add(newOutput);
+            forestBatches.add(1L);
+        }
     }
 
     public void updateTreeAmount() {
         for (int i = 0; i < compoundRecipe.getInputs().size(); i++) {
             BoM.tree.goal.children.get(i).amount = forestBatches.get(i);
         }
+    }
+
+    public void removeTree(MaterialNode node) {
+        for (int i = 0; i < compoundRecipe.getInputs().size(); i++) {
+        EmiIngredient input = compoundRecipe.getInputs().get(i);
+        if (input.equals(node.ingredient)) {
+            compoundRecipe.getInputs().remove(i);
+            forestBatches.remove(i);
+            break;
+            }
+        }
+        BoM.tree = new MaterialTree(compoundRecipe);
+        updateTreeAmount();
     }
 
     private List<EmiIngredient> getOutputAsInput(EmiRecipe recipe) {

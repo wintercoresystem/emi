@@ -465,6 +465,8 @@ public class BoMScreen extends Screen {
 			if (button == 1 && hover.node != null && hover.node.recipe != null) {
 				if (EmiInput.isShiftDown()) {
 					BoM.tree.addResolution(hover.node.ingredient, null);
+				} else if (BoM.isForest) {
+						BoM.materialForestHandler.removeTree(hover.node);
 				} else if (!(hover.node.recipe instanceof EmiResolutionRecipe)) {
 					if (hover.node.state == FoldState.EXPANDED) {
 						hover.node.state = FoldState.COLLAPSED;
